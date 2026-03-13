@@ -1,0 +1,19 @@
+.subckt pid_controller IL I_OUT V_OUT Q_GATE
+
+BdI dI1 0 V={V(IL)-V(I_OUT)*V(V_OUT)/5}
+RdI dI1 dI R={(5-V(Q_GATE))*10MEG+1m}
+CdI dI 0 10u
+RdIp dI 0 100k
+
+BI0 I0 0 V={V(I_OUT)*V(V_OUT)/5}
+BdE dE 0 V={0.5*20u*(VT*VT-V(V_OUT)*V(V_OUT))}
+
+EdEI dEI 0 0 EIm 100k
+CdEI dEI EIm 10u
+RdEI dE EIm 100k
+
+BCTRL VCTRL 0 V={IF(V(Q_GATE)<1.5, IF(V(IL)>V(I0)-V(dI), 0, 5), IF(V(IL)>1 || (1-KD*5/V(V_OUT))*2*100u*V(I0)*V(dI)>KP*v(dE)-KI*v(dEI), 0, 5))}
+
+Rgate VCTRL Q_GATE 10
+
+.ends
