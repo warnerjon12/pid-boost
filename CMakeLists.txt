@@ -37,5 +37,9 @@ set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 
 include(Teensy)
 
+file(GLOB ADC_SOURCES "lib/ADC/*.cpp")
+add_library(ADC STATIC ${ADC_SOURCES})
+target_include_directories(ADC PUBLIC lib/ADC)
+
 include_directories(${CMAKE_CURRENT_LIST_DIR}/include)
 add_subdirectory(src)
