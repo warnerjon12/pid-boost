@@ -130,7 +130,7 @@ else()
 endif()
 
 set(CMAKE_C_FLAGS "${BASE_FLAGS} -DTIME_T=1421620748" CACHE STRING "c flags") # XXX Generate TIME_T dynamically.
-set(LINKER_FLAGS "-Os -Wl,--gc-sections,--relax ${TARGET_FLAGS} -T\"${TEENSY_ROOT}/${TEENSY_LD}\"" )
+set(LINKER_FLAGS "-Os -Wl,--gc-sections,--relax,--no-warn-rwx-segments ${TARGET_FLAGS} -T\"${TEENSY_ROOT}/${TEENSY_LD}\"" )
 
 set(CMAKE_SHARED_LINKER_FLAGS "${LINKER_FLAGS}" CACHE STRING "linker flags" FORCE)
 set(CMAKE_MODULE_LINKER_FLAGS "${LINKER_FLAGS}" CACHE STRING "linker flags" FORCE)

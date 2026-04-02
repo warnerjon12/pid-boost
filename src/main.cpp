@@ -1,20 +1,9 @@
 #include <ADC.h>
 #include <ADC_util.h>
 
-double dmicros(void)
-{
-	uint32_t smc, scc;
-	do {
-		__LDREXW(&systick_safe_read);
-		smc = systick_millis_count;
-		scc = systick_cycle_count;
-	} while ( __STREXW(1, &systick_safe_read));
-	uint32_t cyccnt = ARM_DWT_CYCCNT;
-	asm volatile("" : : : "memory");
-	uint32_t ccdelta = cyccnt - scc;
-	double usec = 1000.0*smc + ccdelta * scale_cpu_cycles_to_dmicroseconds;
-	return usec;
-}
+#define OUTPUT_PIN 2
+#define ADC0_PIN A1
+#define ADC1_PIN A8
 
 ADC *adc = new ADC();
 
@@ -40,7 +29,7 @@ double V, VC2, IL, IL2, dt, t0;
 bool dt_calc = true;
 
 volatile size_t idx = 0;
-double Varr[VCOUNT];
+EXTMEM double Varr[VCOUNT];
 #else
 const float Vscale = 15;
 const float Iscale = 1; // TODO
@@ -53,6 +42,7 @@ float dI = I0;
 float kd = 1, kp = 0.8, ki = 0.025, EI = 0;
 const float EImin = -ET;
 const float EImax = ET;
+const float ILmin = 1e-3;
 
 bool charging = false;
 
@@ -139,7 +129,7 @@ void setup() {
   adc->adc1->setConversionSpeed(ADC_CONVERSION_SPEED::HIGH_SPEED);
   adc->adc1->setSamplingSpeed(ADC_SAMPLING_SPEED::HIGH_SPEED);
 
-  adc->startSynchronizedContinuousDifferential(A10, A11, A12, A13);
+  adc->startSynchronizedContinuous(ADC0_PIN, ADC1_PIN);
 
   delay(100);
 }
