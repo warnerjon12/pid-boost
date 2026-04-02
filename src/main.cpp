@@ -1,6 +1,21 @@
 #include <ADC.h>
 #include <ADC_util.h>
 
+double dmicros(void)
+{
+	uint32_t smc, scc;
+	do {
+		__LDREXW(&systick_safe_read);
+		smc = systick_millis_count;
+		scc = systick_cycle_count;
+	} while ( __STREXW(1, &systick_safe_read));
+	uint32_t cyccnt = ARM_DWT_CYCCNT;
+	asm volatile("" : : : "memory");
+	uint32_t ccdelta = cyccnt - scc;
+	double usec = 1000.0*smc + ccdelta * scale_cpu_cycles_to_dmicroseconds;
+	return usec;
+}
+
 ADC *adc = new ADC();
 
 ADC::Sync_result result;
@@ -13,8 +28,23 @@ const float VS = 5;
 const float ET = 0.5*C*VT*VT;
 
 const float Rload = 4e3;
+
+#ifdef SIM
+#define VCOUNT 65536
+
+const float C2 = 10e-6;
+const float L2 = 1e-3;
+
+double V, VC2, IL, IL2, dt, t0;
+
+bool dt_calc = true;
+
+volatile size_t idx = 0;
+double Varr[VCOUNT];
+#else
 const float Vscale = 15;
 const float Iscale = 1; // TODO
+#endif
 
 // TODO adjust I0 dynamically based on load current
 const float I0 = (VT/Rload) * VT/VS;
@@ -32,8 +62,33 @@ void adc_isr() {
 
   // digitalWriteFast(LED_BUILTIN, !digitalReadFast(LED_BUILTIN));
 
+#ifdef SIM
+  if (dt_calc) {
+    double t1 = dmicros();
+    dt = 0.75 * dt + 0.25 * (t1 - t0);
+    t0 = t1;
+  }
+  else {
+    // TODO simulate dual rail behavior
+    double V2 = charging ? -VC2 : V + 0.3;
+    double V1 = V2 + VC2;
+    double Iload = V / Rload;
+    double Iout = charging ? -Iload : IL + IL2 - Iload;
+
+    V += Iout * dt / C;
+    VC2 += (charging ? -IL2 : IL) * dt / C2;
+    IL += (VS - V1) * dt / L;
+    IL2 += -V2 * dt / L2;
+
+    Varr[idx] = V;
+    if (++idx >= VCOUNT) {
+      adc->adc0->disableInterrupts();
+    }
+  }
+#else
   float V  = Vscale * result.result_adc0 * 3.3 / adc->adc0->getMaxValue();
   float IL = Iscale * result.result_adc1 * 3.3 / adc->adc1->getMaxValue();
+#endif
 
   // TODO don't ignore errors
 
@@ -91,8 +146,21 @@ void setup() {
 
 int main() {
   setup();
+#ifdef SIM
+  dt_calc = false;
+  while (idx < VCOUNT);
+  while (true) {
+    for (size_t i = 0; i < VCOUNT; i++) {
+      Serial.print(Varr[i]);
+      Serial.print(" ");
+    }
+    Serial.println();
+    delay(1000);
+  }
+#else
   while (true) {
     // TODO
   }
+#endif
   return 0;
 }
