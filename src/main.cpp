@@ -24,7 +24,7 @@ const float Rload = 4e3;
 const float C2 = 10e-6;
 const float L2 = 1e-3;
 
-double V, VC2, IL, IL2, dt, t0;
+double V, VC2 = VS, IL, IL2, dt, t0;
 
 bool dt_calc = true;
 
@@ -43,6 +43,7 @@ float kd = 1, kp = 0.8, ki = 0.025, EI = 0;
 const float EImin = -ET;
 const float EImax = ET;
 const float ILmin = 1e-3;
+const float ILmax = 1;
 
 bool charging = false;
 
@@ -54,8 +55,13 @@ void adc_isr() {
 
 #ifdef SIM
   if (dt_calc) {
-    double t1 = dmicros();
-    dt = 0.75 * dt + 0.25 * (t1 - t0);
+    double t1 = 1e-6 * dmicros();
+    if (dt > 0) {
+      dt = 0.75 * dt + 0.25 * (t1 - t0);
+    }
+    else if (t0 > 0) {
+      dt = t1 - t0;
+    }
     t0 = t1;
   }
   else {
@@ -92,7 +98,7 @@ void adc_isr() {
     // it is moved to the left side as follows:
     // I0 = Iload*V/VS, Tdischarge = 2*L*dI/V = dE/(I0*V)
     // -> ED = Iload*V*Tdischarge = dE*VS/V
-    if ((1-kd*VS/V)*dE >= kp*EP + ki*EI) {
+    if (IL > ILmax || (1-kd*VS/V)*dE >= kp*EP + ki*EI) {
         digitalWriteFast(OUTPUT_PIN, HIGH);
         charging = false;
     }
