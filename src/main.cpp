@@ -29,6 +29,7 @@ double V, VC2 = VS, IL, IL2, dt, t0;
 bool dt_calc = true;
 
 volatile size_t idx = 0;
+DMAMEM bool charging_arr[VCOUNT];
 DMAMEM float Varr[VCOUNT];
 #else
 const float Vscale = 15;
@@ -76,6 +77,7 @@ void adc_isr() {
     IL += (VS - V1) * dt / L;
     IL2 += -V2 * dt / L2;
 
+    charging_arr[idx] = charging;
     Varr[idx] = V;
     if (++idx >= VCOUNT) {
       adc->adc0->disableInterrupts();
@@ -146,6 +148,10 @@ int main() {
   dt_calc = false;
   while (idx < VCOUNT);
   while (true) {
+    for (size_t i = 0; i < VCOUNT; i++) {
+      Serial.print(charging_arr[i]);
+      Serial.print(" ");
+    }
     for (size_t i = 0; i < VCOUNT; i++) {
       Serial.print(Varr[i]);
       Serial.print(" ");
