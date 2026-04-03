@@ -1,0 +1,42 @@
+import matplotlib.pyplot as plt
+import numpy as np
+import serial
+import time
+import sys
+
+SERIAL_PORT = '/dev/ttyACM0' 
+BAUD_RATE = 115200   
+
+def main():
+    try:
+        with serial.Serial(SERIAL_PORT, BAUD_RATE, timeout=1.0) as teensy:
+            print(f"Connected to Teensy on {SERIAL_PORT}")
+            print("Waiting for data... (Press Ctrl+C to quit)\n")
+
+            teensy.reset_input_buffer()
+
+            while True:
+                if teensy.in_waiting > 0:
+                    teensy.readline()
+                    line_bytes = teensy.readline()
+
+                    try:
+                        data = list(map(float, line_bytes.decode('utf-8').strip().split()))
+                        charging, V = data[:len(data)//2], data[len(data)//2:]
+                        plt.plot(np.array(charging)*max(V))
+                        plt.plot(V)
+                        plt.show()
+                        break
+                    except UnicodeDecodeError:
+                        pass
+                else:
+                    # Small sleep to prevent maxing out a CPU core while waiting
+                    time.sleep(0.01)
+
+    except serial.SerialException as e:
+        print(f"\nError opening or reading from serial port: {e}")
+    except KeyboardInterrupt:
+        sys.exit(0)
+
+if __name__ == '__main__':
+    main()
