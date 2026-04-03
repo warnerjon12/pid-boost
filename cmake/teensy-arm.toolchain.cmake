@@ -101,8 +101,8 @@ set(CMAKE_RANLIB "${TOOLCHAIN_ROOT}/bin/${TRIPLE}-ranlib${TOOL_OS_SUFFIX}" CACHE
 include_directories("${TEENSY_ROOT}")
 
 if(TEENSY_BOARD STREQUAL "teensy40" OR TEENSY_BOARD STREQUAL "teensy41")
-    set(TARGET_FLAGS "-mthumb -mcpu=cortex-m7 -mfloat-abi=hard -mfpu=fpv5-d16")
-    set(BASE_FLAGS "-g -Wall -ffunction-sections -fdata-sections -nostdlib ${TARGET_FLAGS}")
+    set(TARGET_FLAGS "-mthumb -mcpu=cortex-m7 -mfloat-abi=hard -mfpu=fpv5-d16 -ffast-math")
+    set(BASE_FLAGS "-O2 -g -Wall -ffunction-sections -fdata-sections -nostdlib ${TARGET_FLAGS}")
 
     set(CMAKE_CXX_FLAGS "${BASE_FLAGS} -fno-exceptions -fpermissive -fno-rtti -fno-threadsafe-statics -felide-constructors -std=gnu++17 -Wno-error=narrowing" CACHE STRING "c++ flags")
 
@@ -121,7 +121,7 @@ if(TEENSY_BOARD STREQUAL "teensy40" OR TEENSY_BOARD STREQUAL "teensy41")
     endif()
 else()
     set(TARGET_FLAGS "-mcpu=cortex-m4 -mthumb")
-    set(BASE_FLAGS "-Os -Wall -nostdlib -ffunction-sections -fdata-sections ${TARGET_FLAGS}")
+    set(BASE_FLAGS "-O2 -Wall -nostdlib -ffunction-sections -fdata-sections ${TARGET_FLAGS}")
 
     set(CMAKE_CXX_FLAGS "${BASE_FLAGS} -fno-exceptions -fno-rtti -felide-constructors -std=gnu++0x" CACHE STRING "c++ flags")
 
@@ -130,7 +130,7 @@ else()
 endif()
 
 set(CMAKE_C_FLAGS "${BASE_FLAGS} -DTIME_T=1421620748" CACHE STRING "c flags") # XXX Generate TIME_T dynamically.
-set(LINKER_FLAGS "-Os -Wl,--gc-sections,--relax,--no-warn-rwx-segments ${TARGET_FLAGS} -T\"${TEENSY_ROOT}/${TEENSY_LD}\"" )
+set(LINKER_FLAGS "-O2 -Wl,--gc-sections,--relax,--no-warn-rwx-segments ${TARGET_FLAGS} -T\"${TEENSY_ROOT}/${TEENSY_LD}\"" )
 
 set(CMAKE_SHARED_LINKER_FLAGS "${LINKER_FLAGS}" CACHE STRING "linker flags" FORCE)
 set(CMAKE_MODULE_LINKER_FLAGS "${LINKER_FLAGS}" CACHE STRING "linker flags" FORCE)

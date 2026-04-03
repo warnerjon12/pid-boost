@@ -29,7 +29,7 @@ double V, VC2, IL, IL2, dt, t0;
 bool dt_calc = true;
 
 volatile size_t idx = 0;
-EXTMEM double Varr[VCOUNT];
+DMAMEM float Varr[VCOUNT];
 #else
 const float Vscale = 15;
 const float Iscale = 1; // TODO
