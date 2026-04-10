@@ -8,6 +8,7 @@ SERIAL_PORT = '/dev/ttyACM0'
 BAUD_RATE = 115200   
 
 def main():
+    debug = len(sys.argv) > 1 and sys.argv[1].lower() == 'debug'
     try:
         with serial.Serial(SERIAL_PORT, BAUD_RATE, timeout=1.0) as teensy:
             print(f"Connected to Teensy on {SERIAL_PORT}")
@@ -22,7 +23,11 @@ def main():
 
                     try:
                         data = list(map(float, line_bytes.decode('utf-8').strip().split()))
-                        charging, V, IL = data[::3], data[1::3], data[2::3]
+                        if debug:
+                            charging, V, IL, EI = data[::4], data[1::4], data[2::4], data[3::4]
+                        else:
+                            charging, V, IL = data[::3], data[1::3], data[2::3]
+
                         plt.figure()
                         plt.plot(np.array(charging)*max(V))
                         plt.plot(V)
@@ -30,6 +35,11 @@ def main():
                         plt.figure()
                         plt.plot(np.array(charging)*max(IL))
                         plt.plot(IL)
+
+                        if debug:
+                            plt.figure()
+                            plt.plot(np.array(charging)*max(EI))
+                            plt.plot(EI)
                         plt.show()
                         break
                     except UnicodeDecodeError:

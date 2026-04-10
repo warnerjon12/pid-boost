@@ -29,6 +29,9 @@ volatile size_t idx = 0;
 EXTMEM bool charging_arr[VCOUNT];
 EXTMEM float Varr[VCOUNT];
 EXTMEM float ILarr[VCOUNT];
+#ifdef DEBUG
+EXTMEM float EIarr[VCOUNT];
+#endif
 
 // PWL Schottky model that avoids heavy math
 static inline double Vanode() {
@@ -92,6 +95,9 @@ void adc_isr() {
     charging_arr[idx] = charging;
     Varr[idx] = V;
     ILarr[idx] = IL;
+#ifdef DEBUG
+    EIarr[idx] = EI;
+#endif
     if (++idx >= VCOUNT) {
       adc->adc0->disableInterrupts();
     }
@@ -171,6 +177,9 @@ int main() {
       Serial.printf("%d ", charging_arr[i]);
       Serial.printf("%f ", Varr[i]);
       Serial.printf("%f ", ILarr[i]);
+#ifdef DEBUG
+      Serial.printf("%f ", EIarr[i]);
+#endif
     }
     Serial.println();
     delay(1000);
