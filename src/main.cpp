@@ -21,10 +21,7 @@ const float Rload = 4e3;
 #ifdef SIM
 #define VCOUNT 65536
 
-const float C2 = 10e-6;
-const float L2 = 1e-3;
-
-double V, VC2 = VS, IL, IL2, dt, t0;
+double V, IL, dt, t0;
 
 bool dt_calc = true;
 
@@ -32,6 +29,23 @@ volatile size_t idx = 0;
 EXTMEM bool charging_arr[VCOUNT];
 EXTMEM float Varr[VCOUNT];
 EXTMEM float ILarr[VCOUNT];
+
+// PWL Schottky model that avoids heavy math
+static inline double Vanode() {
+  if (IL <= 0) {
+    return VS;
+  }
+
+  if (IL < 0.02) {
+    return V + IL * 10.0;
+  }
+  else if (IL < 0.2) {
+    return V + 0.189 + (IL * 0.555);
+  }
+  else {
+    return V + 0.264 + (IL * 0.180);
+  }
+}
 #else
 const float Vscale = 15;
 const float Iscale = 1; // TODO
@@ -68,15 +82,12 @@ void adc_isr() {
   }
   else {
     // TODO simulate dual rail behavior
-    double V2 = charging ? -VC2 : V + 0.3;
-    double V1 = V2 + VC2;
+    double V1 = charging ? 0 : Vanode();
     double Iload = V / Rload;
-    double Iout = charging ? -Iload : IL + IL2 - Iload;
+    double Iout = charging ? -Iload : IL - Iload;
 
     V += Iout * dt / C;
-    VC2 += (charging ? -IL2 : IL) * dt / C2;
     IL += (VS - V1) * dt / L;
-    IL2 += -V2 * dt / L2;
 
     charging_arr[idx] = charging;
     Varr[idx] = V;
