@@ -159,8 +159,7 @@ int main() {
       Serial.print(" ");
     }
     for (size_t i = 0; i < VCOUNT; i++) {
-      Serial.print(Varr[i]);
-      Serial.print(" ");
+      Serial.printf("%f ", Varr[i]);
     }
     Serial.println();
     delay(1000);
