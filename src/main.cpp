@@ -38,7 +38,7 @@ const float Iscale = 1; // TODO
 
 // TODO adjust I0 dynamically based on load current
 const float I0 = (VT/Rload) * VT/VS;
-float dI = I0;
+float Imin = 0;
 
 float kd = 1, kp = 0.8, ki = 0.025, EI = 0;
 const float EImin = -ET;
@@ -90,11 +90,13 @@ void adc_isr() {
 
   // TODO don't ignore errors
 
+  float dI = min(I0, IL-I0);
+  float dE = 2*L*I0*dI;
+  float EP = ET-0.5*C*V*V;
+  EI = max(EImin, min(EImax, EI + EP));
+
   if (charging) {
-    dI = min(I0, IL-I0);
-    float dE = 2*L*I0*dI;
-    float EP = ET-0.5*C*V*V;
-    EI = max(EImin, min(EImax, EI + EP));
+    Imin = I0 - dI;
 
     // Derivative term is based on predicted energy usage during discharging;
     // it is moved to the left side as follows:
@@ -105,7 +107,11 @@ void adc_isr() {
         charging = false;
     }
   }
-  else if (IL < max(ILmin, I0 - dI)) {
+  // The second inequality prevents weird switching when we
+  // overshoot the voltage. It roughly compares charging
+  // time to the time that the extra stored energy will
+  // supply the needed load current.
+  else if (IL < max(ILmin, Imin) && 0.5*dE < kp*EP + ki*EI) {
     digitalWriteFast(OUTPUT_PIN, LOW);
     charging = true;
   }
