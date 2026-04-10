@@ -22,9 +22,14 @@ def main():
 
                     try:
                         data = list(map(float, line_bytes.decode('utf-8').strip().split()))
-                        charging, V = data[:len(data)//2], data[len(data)//2:]
+                        charging, V, IL = data[::3], data[1::3], data[2::3]
+                        plt.figure()
                         plt.plot(np.array(charging)*max(V))
                         plt.plot(V)
+
+                        plt.figure()
+                        plt.plot(np.array(charging)*max(IL))
+                        plt.plot(IL)
                         plt.show()
                         break
                     except UnicodeDecodeError:
