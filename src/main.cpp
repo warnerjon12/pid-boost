@@ -9,14 +9,14 @@ ADC *adc = new ADC();
 
 ADC::Sync_result result;
 
-const float L = 100e-6;
-const float C = 40e-6;
-const float VT = 40;
-const float VS = 5;
+float L = 100e-6;
+float C = 40e-6;
+float VT = 40;
+float VS = 5;
 
-const float ET = 0.5*C*VT*VT;
+float ET = 0.5*C*VT*VT;
 
-const float Rload = 4e3;
+float Rload = 4e3;
 
 #ifdef SIM
 #define VCOUNT 65536
@@ -54,11 +54,10 @@ const float Vscale = 15;
 const float Iscale = 1; // TODO
 #endif
 
-// TODO adjust I0 dynamically based on load current
-const float I0 = (VT/Rload) * VT/VS;
+float I0 = (VT/Rload) * VT/VS;
 float Imin = 0;
 
-float kd = 1, kp = 0.8, ki = 0.025, EI = 0;
+float kd = 1, kp = 0.5, ki = 0.005, EI = 0;
 const float EImin = -ET;
 const float EImax = ET;
 const float ILmin = 1e-3;
@@ -155,8 +154,6 @@ void setup() {
   adc->adc0->setConversionSpeed(ADC_CONVERSION_SPEED::HIGH_SPEED);
   adc->adc0->setSamplingSpeed(ADC_SAMPLING_SPEED::HIGH_SPEED);
 
-  adc->adc0->enableInterrupts(adc_isr);
-
   adc->adc1->setAveraging(1);
   adc->adc1->setResolution(12);
   adc->adc1->setConversionSpeed(ADC_CONVERSION_SPEED::HIGH_SPEED);
@@ -167,10 +164,23 @@ void setup() {
   delay(100);
 }
 
+void init() {
+  idx = 0;
+  V = IL = 0;
+  ET = 0.5*C*VT*VT;
+  // TODO adjust I0 dynamically based on load current
+  I0 = (VT/Rload) * VT/VS;
+
+  adc->adc0->enableInterrupts(adc_isr);
+  delay(10);
+  dt_calc = false;
+}
+
 int main() {
   setup();
 #ifdef SIM
-  dt_calc = false;
+restart:
+  init();
   while (idx < VCOUNT);
   while (true) {
     for (size_t i = 0; i < VCOUNT; i++) {
@@ -182,6 +192,45 @@ int main() {
 #endif
     }
     Serial.println();
+    if (Serial.available() > 0) {
+      char buf[16];
+      while (Serial.available() > 0) {
+        size_t len = Serial.readBytesUntil('\n', buf, 16);
+        if (len > 1) {
+          float fval = strtof(&buf[1], nullptr);
+          switch (buf[0])
+          {
+          case 'p':
+            kp = fval;
+            break;
+          case 'i':
+            ki = fval;
+            break;
+          case 'd':
+            kd = fval;
+            break;
+          case 'l':
+            L = fval;
+            break;
+          case 'c':
+            C = fval;
+            break;
+          case 't':
+            VT = fval;
+            break;
+          case 's':
+            VS = fval;
+            break;
+          case 'r':
+            Rload = fval;
+            break;
+          default:
+            break;
+          }
+        }
+      }
+      goto restart;
+    }
     delay(1000);
   }
 #else
