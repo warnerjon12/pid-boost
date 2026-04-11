@@ -90,6 +90,7 @@ void adc_isr() {
 
     V += Iout * dt / C;
     IL += (VS - V1) * dt / L;
+    IL = max(0, IL);
 
     charging_arr[idx] = charging;
     Varr[idx] = V;
