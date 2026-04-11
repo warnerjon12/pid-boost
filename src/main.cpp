@@ -109,8 +109,8 @@ void adc_isr() {
 
   // TODO don't ignore errors
 
-  float dI = min(I0, IL-I0);
-  float dE = 2*L*I0*dI;
+  float dI = IL-I0;
+  float dE = dI < I0 ? 2*L*I0*dI : 0.5*L*IL*IL;
   float EP = ET-0.5*C*V*V;
   EI = max(EImin, min(EImax, EI + EP));
 
