@@ -58,8 +58,10 @@ float I0 = (VT/Rload) * VT/VS;
 float Imin = 0;
 
 float kd = 1, kp = 0.5, ki = 0.005, EI = 0;
-const float EImin = -ET;
-const float EImax = ET;
+// max percentage overshoot from integral term
+float overshoot = 0.01;
+float EImin = -2*ET*overshoot/ki;
+float EImax = -EImin;
 const float ILmin = 1e-3;
 const float ILmax = 1;
 
@@ -172,6 +174,10 @@ void init() {
   // TODO adjust I0 dynamically based on load current
   I0 = (VT/Rload) * VT/VS;
 
+  EI = 0;
+  EImin = -2*ET*overshoot/ki;
+  EImax = -EImin; 
+
   adc->adc0->enableInterrupts(adc_isr);
   delay(10);
   dt_calc = false;
@@ -224,6 +230,9 @@ restart:
             break;
           case 'r':
             Rload = fval;
+            break;
+          case 'o':
+            overshoot = fval;
             break;
           default:
             break;
