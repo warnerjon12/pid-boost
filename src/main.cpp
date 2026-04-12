@@ -66,6 +66,15 @@ const float ILmin = 1e-3;
 const float ILmax = 1;
 
 bool charging = false;
+bool enabled = false;
+
+static inline void disable() {
+  adc->adc0->disableInterrupts();
+  digitalWriteFast(OUTPUT_PIN, HIGH);
+  charging = false;
+  enabled = false;
+  digitalWriteFast(LED_BUILTIN, LOW);
+}
 
 void adc_isr() {
   while (!adc->adc1->isComplete());
@@ -101,7 +110,7 @@ void adc_isr() {
     EIarr[idx] = EI;
 #endif
     if (++idx >= VCOUNT) {
-      adc->adc0->disableInterrupts();
+      disable();
     }
   }
 #else
@@ -168,28 +177,34 @@ void setup() {
 }
 
 void init() {
+#ifdef SIM
   idx = 0;
   V = IL = 0;
+#endif
   ET = 0.5*C*VT*VT;
   // TODO adjust I0 dynamically based on load current
   I0 = (VT/Rload) * VT/VS;
 
   EI = 0;
   EImin = -2*ET*overshoot/ki;
-  EImax = -EImin; 
+  EImax = -EImin;
 
-  adc->adc0->enableInterrupts(adc_isr);
+  enabled = true;
+  adc->adc0->enableInterrupts(adc_isr, 64U);
+  digitalWriteFast(LED_BUILTIN, HIGH);
+#ifdef SIM
   delay(10);
   dt_calc = false;
+  while (idx < VCOUNT);
+#endif
 }
 
 int main() {
   setup();
-#ifdef SIM
 restart:
   init();
-  while (idx < VCOUNT);
   while (true) {
+#ifdef SIM
     for (size_t i = 0; i < VCOUNT; i++) {
       Serial.printf("%d ", charging_arr[i]);
       Serial.printf("%f ", Varr[i]);
@@ -199,7 +214,10 @@ restart:
 #endif
     }
     Serial.println();
+#endif
     if (Serial.available() > 0) {
+      bool reenable = enabled;
+      disable();
       char buf[16];
       while (Serial.available() > 0) {
         size_t len = Serial.readBytesUntil('\n', buf, 16);
@@ -238,15 +256,21 @@ restart:
             break;
           }
         }
+        else if (buf[0] == 'd') {
+          reenable = false;
+        }
+        else if (buf[0] == 'e') {
+          reenable = true;
+        }
       }
-      goto restart;
+      if (reenable) {
+        goto restart;
+      }
     }
-    delay(1000);
+    // save some power with WFI; USB will wake this up occasionally
+    if (!enabled) {
+      asm volatile("wfi");
+    }
   }
-#else
-  while (true) {
-    // TODO
-  }
-#endif
   return 0;
 }
