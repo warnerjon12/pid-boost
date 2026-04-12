@@ -9,6 +9,8 @@ ADC *adc = new ADC();
 
 ADC::Sync_result result;
 
+IntervalTimer heartbeat;
+
 // TODO account for actual capacitance based on measurements
 // TODO account for changes in L or VS based on measurements
 float L = 100e-6;
@@ -76,6 +78,8 @@ static inline void disable() {
   enabled = false;
   digitalWriteFast(LED_BUILTIN, LOW);
 }
+
+void wakeup() {}
 
 void adc_isr() {
   while (!adc->adc1->isComplete());
@@ -160,6 +164,9 @@ void setup() {
   digitalWriteFast(OUTPUT_PIN, HIGH);
 
   Serial.begin(9600);
+
+  heartbeat.priority(255U);
+  heartbeat.begin(wakeup, 1000);
 
   adc->adc0->setAveraging(1);
   adc->adc0->setResolution(12);
@@ -266,7 +273,7 @@ restart:
         goto restart;
       }
     }
-    // save some power with WFI; USB will wake this up occasionally
+    // save some power with WFI; wakeup will wake us up periodically
     if (!enabled) {
       asm volatile("wfi");
     }
