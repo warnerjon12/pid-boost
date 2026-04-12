@@ -152,10 +152,8 @@ void adc_isr() {
 void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
   pinMode(OUTPUT_PIN, OUTPUT);
-  pinMode(A10, INPUT_DISABLE);
-  pinMode(A11, INPUT_DISABLE);
-  pinMode(A12, INPUT_DISABLE);
-  pinMode(A13, INPUT_DISABLE);
+  pinMode(ADC0_PIN, INPUT_DISABLE);
+  pinMode(ADC1_PIN, INPUT_DISABLE);
 
   digitalWriteFast(OUTPUT_PIN, HIGH);
 
@@ -218,9 +216,10 @@ restart:
     if (Serial.available() > 0) {
       bool reenable = enabled;
       disable();
-      char buf[16];
+      char buf[64];
       while (Serial.available() > 0) {
         size_t len = Serial.readBytesUntil('\n', buf, 16);
+        buf[len] = '\0';
         if (len > 1) {
           float fval = strtof(&buf[1], nullptr);
           switch (buf[0])
