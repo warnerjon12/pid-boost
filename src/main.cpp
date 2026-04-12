@@ -9,6 +9,8 @@ ADC *adc = new ADC();
 
 ADC::Sync_result result;
 
+// TODO account for actual capacitance based on measurements
+// TODO account for changes in L or VS based on measurements
 float L = 100e-6;
 float C = 40e-6;
 float VT = 40;
@@ -16,14 +18,13 @@ float VS = 5;
 
 float ET = 0.5*C*VT*VT;
 
-float Rload = 4e3;
+float V, IL;
+double t0 = HUGE_VAL;
 
 #ifdef SIM
 #define VCOUNT 65536
 
-double V, IL, dt, t0;
-
-bool dt_calc = true;
+float Rload = 4e3;
 
 volatile size_t idx = 0;
 EXTMEM bool charging_arr[VCOUNT];
@@ -54,8 +55,8 @@ const float Vscale = 15;
 const float Iscale = 1; // TODO
 #endif
 
-float I0 = (VT/Rload) * VT/VS;
-float Imin = 0;
+float Iload, I0, Imin;
+const float kload = 0.2; // TODO tune this value
 
 float kd = 1, kp = 0.5, ki = 0.005, EI = 0;
 // max percentage overshoot from integral term
@@ -82,36 +83,32 @@ void adc_isr() {
 
   // digitalWriteFast(LED_BUILTIN, !digitalReadFast(LED_BUILTIN));
 
-#ifdef SIM
-  if (dt_calc) {
-    double t1 = 1e-6 * dmicros();
-    if (dt > 0) {
-      dt = 0.75 * dt + 0.25 * (t1 - t0);
-    }
-    else if (t0 > 0) {
-      dt = t1 - t0;
-    }
-    t0 = t1;
+  double t1 = 1e-6 * dmicros();
+  double dt = t1 - t0;
+  t0 = t1;
+
+  if (dt < 0) {
+    return;
   }
-  else {
-    // TODO simulate dual rail behavior
-    double V1 = charging ? 0 : Vanode();
-    double Iload = V / Rload;
-    double Iout = charging ? -Iload : IL - Iload;
 
-    V += Iout * dt / C;
-    IL += (VS - V1) * dt / L;
-    IL = max(0, IL);
+#ifdef SIM
+  // TODO simulate dual rail behavior
+  double V1 = charging ? 0 : Vanode();
+  double Iload_sim = V / Rload;
+  double Iout_sim = charging ? -Iload_sim : IL - Iload_sim;
 
-    charging_arr[idx] = charging;
-    Varr[idx] = V;
-    ILarr[idx] = IL;
+  V += Iout_sim * dt / C;
+  IL += (VS - V1) * dt / L;
+  IL = max(0, IL);
+
+  charging_arr[idx] = charging;
+  Varr[idx] = V;
+  ILarr[idx] = IL;
 #ifdef DEBUG
-    EIarr[idx] = EI;
+  EIarr[idx] = EI;
 #endif
-    if (++idx >= VCOUNT) {
-      disable();
-    }
+  if (++idx >= VCOUNT) {
+    disable();
   }
 #else
   float V  = Vscale * result.result_adc0 * 3.3 / adc->adc0->getMaxValue();
@@ -119,6 +116,11 @@ void adc_isr() {
 #endif
 
   // TODO don't ignore errors
+
+  // compute I0 based on Iload (exponential moving average)
+  float Iout = C * V / (float)dt;
+  Iload -= kload * (Iload + (charging ? Iout : Iout - IL));
+  float I0 = Iload * VT/VS;
 
   float dI = IL-I0;
   float dE = dI < I0 ? 2*L*I0*dI : 0.5*L*IL*IL;
@@ -180,8 +182,6 @@ void init() {
   V = IL = 0;
 #endif
   ET = 0.5*C*VT*VT;
-  // TODO adjust I0 dynamically based on load current
-  I0 = (VT/Rload) * VT/VS;
 
   EI = 0;
   EImin = -2*ET*overshoot/ki;
@@ -191,8 +191,6 @@ void init() {
   adc->adc0->enableInterrupts(adc_isr, 64U);
   digitalWriteFast(LED_BUILTIN, HIGH);
 #ifdef SIM
-  delay(10);
-  dt_calc = false;
   while (idx < VCOUNT);
 #endif
 }
@@ -245,9 +243,11 @@ restart:
           case 's':
             VS = fval;
             break;
+#ifdef SIM
           case 'r':
             Rload = fval;
             break;
+#endif
           case 'o':
             overshoot = fval;
             break;
