@@ -36,9 +36,12 @@ def main():
                     tisr, dts = times[::2], times[1::2]
                     print(np.percentile(tisr, [0, 25, 50, 75, 100]))
                     print(np.percentile(dts, [0, 25, 50, 75, 100]))
+                    line_bytes = None
+                    while line_bytes is None or len(line_bytes) == 128:
+                        line_bytes = teensy.readline()
                 else:
                     teensy.readline()
-                line_bytes = teensy.readline()
+                    line_bytes = teensy.readline()
 
                 try:
                     data = list(map(float, line_bytes.decode('utf-8').strip().split()))
