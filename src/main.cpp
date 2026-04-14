@@ -13,10 +13,10 @@ IntervalTimer heartbeat;
 
 // TODO account for actual capacitance based on measurements
 // TODO account for changes in L or VS based on measurements
-float L = 100e-6;
-float C = 40e-6;
+float L = 100e-6, Linv = 1 / L;
+float C = 40e-6, Cinv = 1 / C;
 float VT = 40;
-float VS = 5;
+float VS = 5, VSinv = 1 / VS;
 
 float ET = 0.5*C*VT*VT;
 
@@ -26,7 +26,7 @@ double t0 = HUGE_VAL;
 #ifdef SIM
 #define VCOUNT 65536
 
-float Rload = 4e3;
+float Rloadinv = 1 / 4e3;
 
 volatile size_t idx = 0;
 EXTMEM bool charging_arr[VCOUNT];
@@ -101,14 +101,17 @@ void adc_isr() {
     return;
   }
 
+  float Vlast = V;
+  float ILlast = IL;
+
 #ifdef SIM
   // TODO simulate dual rail behavior
   double V1 = charging ? 0 : Vanode();
-  double Iload_sim = V / Rload;
+  double Iload_sim = V * Rloadinv;
   double Iout_sim = charging ? -Iload_sim : IL - Iload_sim;
 
-  V += Iout_sim * dt / C;
-  IL += (VS - V1) * dt / L;
+  V += Iout_sim * dt * Cinv;
+  IL += (VS - V1) * dt * Linv;
   IL = max(0, IL);
 
   charging_arr[idx] = charging;
@@ -129,9 +132,11 @@ void adc_isr() {
   // TODO don't ignore errors
 
   // compute I0 based on Iload (exponential moving average)
-  float Iout = C * V / (float)dt;
-  Iload -= kload * (Iload + (charging ? Iout : Iout - IL));
-  I0 = Iload * VT/VS;
+  if (charging) {
+    float Iout = C * (V-Vlast) / (float)dt;
+    Iload -= kload * (Iload + Iout);
+    I0 = Iload * VT * VSinv;
+  }
 
   float dI = IL-I0;
   float dE = dI < I0 ? 2*L*I0*dI : 0.5*L*IL*IL;
@@ -183,13 +188,13 @@ void setup() {
 
   adc->adc0->setAveraging(1);
   adc->adc0->setResolution(12);
-  adc->adc0->setConversionSpeed(ADC_CONVERSION_SPEED::HIGH_SPEED);
-  adc->adc0->setSamplingSpeed(ADC_SAMPLING_SPEED::HIGH_SPEED);
+  adc->adc0->setConversionSpeed(ADC_CONVERSION_SPEED::MED_SPEED);
+  adc->adc0->setSamplingSpeed(ADC_SAMPLING_SPEED::MED_SPEED);
 
   adc->adc1->setAveraging(1);
   adc->adc1->setResolution(12);
-  adc->adc1->setConversionSpeed(ADC_CONVERSION_SPEED::HIGH_SPEED);
-  adc->adc1->setSamplingSpeed(ADC_SAMPLING_SPEED::HIGH_SPEED);
+  adc->adc1->setConversionSpeed(ADC_CONVERSION_SPEED::MED_SPEED);
+  adc->adc1->setSamplingSpeed(ADC_SAMPLING_SPEED::MED_SPEED);
 
   adc->startSynchronizedContinuous(ADC0_PIN, ADC1_PIN);
 
@@ -261,19 +266,22 @@ restart:
             break;
           case 'l':
             L = fval;
+            Linv = 1 / fval;
             break;
           case 'c':
             C = fval;
+            Cinv = 1 / fval;
             break;
           case 't':
             VT = fval;
             break;
           case 's':
             VS = fval;
+            VSinv = 1 / fval;
             break;
 #ifdef SIM
           case 'r':
-            Rload = fval;
+            Rloadinv = 1 / fval;
             break;
 #endif
           case 'o':
