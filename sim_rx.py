@@ -28,13 +28,22 @@ def main():
         debug = len(sys.argv) > 1 and sys.argv[1].lower() == 'debug'
         while True:
             if teensy.in_waiting > 0:
-                teensy.readline()
+                if debug:
+                    times = None
+                    while times is None or len(times) != 128:
+                        times = teensy.readline().decode('utf-8').strip().split()
+                    times = list(map(float, times))
+                    tisr, dts = times[::2], times[1::2]
+                    print(np.percentile(tisr, [0, 25, 50, 75, 100]))
+                    print(np.percentile(dts, [0, 25, 50, 75, 100]))
+                else:
+                    teensy.readline()
                 line_bytes = teensy.readline()
 
                 try:
                     data = list(map(float, line_bytes.decode('utf-8').strip().split()))
                     if debug:
-                        charging, V, IL, EI = data[::4], data[1::4], data[2::4], data[3::4]
+                        charging, V, IL, EI, I0 = data[::5], data[1::5], data[2::5], data[3::5], data[4::5]
                     else:
                         charging, V, IL = data[::3], data[1::3], data[2::3]
 
@@ -50,6 +59,10 @@ def main():
                         plt.figure()
                         plt.plot(np.array(charging)*max(EI))
                         plt.plot(EI)
+
+                        plt.figure()
+                        plt.plot(np.array(charging)*max(I0))
+                        plt.plot(I0)
 
                     plt.show()
                 except UnicodeDecodeError:

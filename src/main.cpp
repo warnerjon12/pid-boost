@@ -34,6 +34,12 @@ EXTMEM float Varr[VCOUNT];
 EXTMEM float ILarr[VCOUNT];
 #ifdef DEBUG
 EXTMEM float EIarr[VCOUNT];
+EXTMEM float I0arr[VCOUNT];
+
+#define TCOUNT 64
+
+double dtarr[TCOUNT], tisr[TCOUNT];
+volatile size_t idx1 = 0;
 #endif
 
 // PWL Schottky model that avoids heavy math
@@ -110,6 +116,7 @@ void adc_isr() {
   ILarr[idx] = IL;
 #ifdef DEBUG
   EIarr[idx] = EI;
+  I0arr[idx] = I0;
 #endif
   if (++idx >= VCOUNT) {
     disable();
@@ -124,7 +131,7 @@ void adc_isr() {
   // compute I0 based on Iload (exponential moving average)
   float Iout = C * V / (float)dt;
   Iload -= kload * (Iload + (charging ? Iout : Iout - IL));
-  float I0 = Iload * VT/VS;
+  I0 = Iload * VT/VS;
 
   float dI = IL-I0;
   float dE = dI < I0 ? 2*L*I0*dI : 0.5*L*IL*IL;
@@ -153,6 +160,12 @@ void adc_isr() {
   }
 
   // digitalWriteFast(LED_BUILTIN, !digitalReadFast(LED_BUILTIN));
+
+#ifdef DEBUG
+  tisr[idx1] = 1e-6 * dmicros() - t1;
+  dtarr[idx1] = dt;
+  idx1 = (idx1 + 1) % TCOUNT;
+#endif
 }
 
 void setup() {
@@ -208,12 +221,20 @@ restart:
   init();
   while (true) {
 #ifdef SIM
+#ifdef DEBUG
+    for (size_t i = 0; i < TCOUNT; i++) {
+      Serial.printf("%f ", 1e6*tisr[i]);
+      Serial.printf("%f ", 1e6*dtarr[i]);
+    }
+    Serial.println();
+#endif
     for (size_t i = 0; i < VCOUNT; i++) {
       Serial.printf("%d ", charging_arr[i]);
       Serial.printf("%f ", Varr[i]);
       Serial.printf("%f ", ILarr[i]);
 #ifdef DEBUG
       Serial.printf("%f ", EIarr[i]);
+      Serial.printf("%f ", I0arr[i]);
 #endif
     }
     Serial.println();
