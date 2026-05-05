@@ -60,7 +60,6 @@ static inline double Vanode() {
 }
 #else
 const float Vscale = 10;
-const float Iscale = 1; // TODO
 #endif
 
 float Iload, I0, Imin;
@@ -111,9 +110,19 @@ void adc_isr() {
   double Iout_sim = charging ? -Iload_sim : IL - Iload_sim;
 
   V += Iout_sim * dt * Cinv;
+#else
+  float V  = Vscale * result.result_adc0 * 3.3 / adc->adc0->getMaxValue();
+  float V1 = Vscale * result.result_adc1 * 3.3 / adc->adc1->getMaxValue();
+
+  if (charging) {
+    V1 = 0;
+  }
+#endif
+
   IL += (VS - V1) * dt * Linv;
   IL = max(0, IL);
 
+#ifdef SIM
   charging_arr[idx] = charging;
   Varr[idx] = V;
   ILarr[idx] = IL;
@@ -124,9 +133,6 @@ void adc_isr() {
   if (++idx >= VCOUNT) {
     disable();
   }
-#else
-  float V  = Vscale * result.result_adc0 * 3.3 / adc->adc0->getMaxValue();
-  float IL = Iscale * result.result_adc1 * 3.3 / adc->adc1->getMaxValue();
 #endif
 
   // TODO don't ignore errors
@@ -137,6 +143,11 @@ void adc_isr() {
     Iload -= kload * (Iload + Iout);
     I0 = Iload * VT * VSinv;
   }
+#ifndef SIM
+  else if (V1 < V) {
+    IL = 0;
+  }
+#endif
 
   float dI = IL-I0;
   float dE = dI < I0 ? 2*L*I0*dI : 0.5*L*IL*IL;
