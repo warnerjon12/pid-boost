@@ -243,6 +243,7 @@ restart:
 #endif
     }
     Serial.println();
+    delay(10);
 #endif
     if (Serial.available() > 0) {
       bool reenable = enabled;
