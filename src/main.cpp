@@ -15,7 +15,7 @@ IntervalTimer heartbeat;
 // TODO account for changes in L or VS based on measurements
 float L = 100e-6, Linv = 1 / L;
 float C = 40e-6, Cinv = 1 / C;
-float VT = 40;
+float VT = 20;
 float VS = 5, VSinv = 1 / VS;
 
 float ET = 0.5*C*VT*VT;
@@ -59,8 +59,8 @@ static inline double Vanode() {
   }
 }
 #else
-const float Vscale = 15;
-const float Iscale = 1; // TODO
+const float Vscale = 9.2;
+const float Iscale = 1;
 #endif
 
 float Iload, I0, Imin;
