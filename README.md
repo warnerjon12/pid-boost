@@ -1,33 +1,22 @@
 # Introduction
 
-teensy-cmake is a template for Teensy projects that uses CMake to build your sketches.
-This lets you develop for Teensy using your favorite text editor and terminal.
-It can easily accommodate executables built from several source and header files.
+pid-boost is a boost converter design that uses a PID control loop to regulate the output voltage. The current design uses the Teensy 4 MCU for the control loop. A more robust and efficient design might use FPGA for the control logic with better ADC selection, placement, and routing.
 
-This branch includes the needed VS Code configuration files to develop and build with Ninja. It is organized more as an independent project, rather than for use with multiple isolated sketches.
+## Schematic
 
-It has currently only been tested on Linux with Teensy 3.1 and 4.x.
-
-# Requirements
-
-* VS Code
-* CMake
-* Ninja
-* Git
-* A cross-compiler toolchain for ARM ('arm-none-eabi')
-* Teensyduino for sketches that use libraries (e.g. Bounce)
+[![Schematic Preview](./schematic_preview.png)](./hardware/schematic.pdf)
+*Click image to view full PDF schematic.*
 
 # Setup
 
 Clone this repository from GitHub:
 
 ```bash
-git clone --recurse-submodules https://github.com/warnerjon12/teensy-cmake.git
-cd teensy-cmake
-git checkout vscode
+git clone --recurse-submodules https://github.com/warnerjon12/pid-boost.git
+cd pid-boost
 ```
 
-This branch includes the Teensy 'cores' repository as a submodule, so no additional setup is required. Running 'Compile Project' in VS Code should do everything that is needed, but a terminal build can also be done:
+Running 'Compile Project' in VS Code should do everything that is needed, or a terminal build can also be done:
 
 ```bash
 cmake -G Ninja -B build
@@ -44,47 +33,19 @@ To compile for different boards, set 'TEENSY_BOARD' (e.g. `cmake -D TEENSY_BOARD
 
 'TEENSY_CORES_ROOT' points to the 'cores' directory cloned as a submodule, but this can be overridden if using a submodule is not desired or a different cores library is preferred.
 
-To build sketches that use libraries, make sure that 'ARDUINO_LIB_ROOT' points to the Arduino library directory (e.g. /usr/share/arduino/libraries).
-
-# Flashing sketches to the Teensy
+## Flashing code to the Teensy
 
 It is easiest to use `teensy_loader_cli` for this. Flash and reboot tasks are included for use with VS Code.
 
-# Creating your project
+# PID Control Algorithm
 
-Place source files in the `src` folder and define target executables in `src/CMakeLists.txt`:
+An efficient boost converter should run in CCM with an expected average (base) current of $I_0 = \frac{V_{\text{target}}}{V_{\text{in}}} I_{\text{load}}$. We adjust this base current based on slow changes in the load current to maintain good efficiency. The energy we expect to deliver this cycle is $2L I_0 \Delta I$, where $\Delta I = I_L - I_0$. We stop charging the inductor when this energy is higher than our target. The PID target energy is the energy difference between our target and the current stored capacitor energy, scaled by a proportional constant, plus an integral term (sum of these differences over time), plus a derivative term for the expected load energy use during discharging. We then switch back when the inductor current drops below $I_0 - \Delta I$, unless we overshoot the target voltage, then switching back is also controlled by the PI energy value.
 
-```
-add_teensy_executable(MyProject
-    MyProject.cpp
-    MyProject_sensors.cpp
-    MyProject_interrupts.cpp)
-```
+# Future Improvements
 
-## Custom configuration
-
-For some sketches, the Teensy needs to run in a different 'USB mode'. You can set this in the CMakeLists.txt file as well:
-
-```
-set(TEENSY_USB_MODE MIDI)
-
-add_teensy_executable(...)
-```
-
-You can set the 'default' mode in the CMake GUI ('TEENSY_USB_MODE' variable).
-
-# Importing libraries
-
-Here is a simple example of how to import a library:
-
-```
-import_arduino_library(Bounce)
-
-add_teensy_executable(...)
-```
-
-Make sure that the 'ARDUINO_LIB_ROOT' variable is set up correctly in CMake.
-
-## External libraries
-
-This template can be adjusted to include other libraries, but an example is not currently included.
+ - Measure load current directly instead of estimating
+ - Measure and account for changes in effective inductance and capacitance
+   due to current, voltage, and temperature changes
+ - Use FPGA for the control logic for increased efficiency
+ - Add switches to allow adjustable output capacitance based on
+   voltage and current requirements
