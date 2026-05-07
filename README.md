@@ -41,6 +41,13 @@ It is easiest to use `teensy_loader_cli` for this. Flash and reboot tasks are in
 
 An efficient boost converter should run in CCM with an expected average (base) current of $I_0 = \frac{V_{\text{target}}}{V_{\text{in}}} I_{\text{load}}$. We adjust this base current based on slow changes in the load current to maintain good efficiency. The energy we expect to deliver this cycle is $2L I_0 \Delta I$, where $\Delta I = I_L - I_0$. We stop charging the inductor when this energy is higher than our target. The PID target energy is the energy difference between our target and the current stored capacitor energy, scaled by a proportional constant, plus an integral term (sum of these differences over time), plus a derivative term for the expected load energy use during discharging. We then switch back when the inductor current drops below $I_0 - \Delta I$, unless we overshoot the target voltage, then switching back is also controlled by the PI energy value.
 
+# Prototype Limitations
+
+The breadboard prototype is limited to low-power applications (<1 W). This is due to a combination of issues stemming from an inability to effectively measure inductor current, since I did not use a proper current-sense amplifier and PCB layout. The inductor current was instead estimated by measuring the switching voltage, which has two main problems:
+
+1. **Drift** My estimate of current will drift from the true value if I run in CCM too long. Running a DCM cycle resets the current to zero and somewhat fixes this problem.
+2. **Changing Inductance** Inductance changes with current and temperature in a way that is hard to account for. Thus, using inductance to estimate the current will lead to an estimate that is too small, leading us to charge the inductor too long. This can result in saturating the core, which leads to large waste power and causes the circuit to fail.
+
 # Future Improvements
 
  - Measure load current directly instead of estimating
